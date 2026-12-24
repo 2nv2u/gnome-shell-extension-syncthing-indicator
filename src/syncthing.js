@@ -84,14 +84,20 @@ export const ServiceState = {
 // Syncthing state to extension state mapping
 const SYNCTHING_STATE_MAP = {
   idle: State.IDLE,
-  syncing: State.SYNCING,
+  starting: State.IDLE,
   scanning: State.SCANNING,
+  "scan-waiting": State.IDLE,
+  "sync-waiting": State.IDLE,
+  "sync-preparing": State.SYNCING,
+  syncing: State.SYNCING,
+  cleaning: State.SYNCING,
+  "clean-waiting": State.IDLE,
+  error: State.ERRONEOUS,
+  // Legacy states, no longer reported by current Syncthing versions
   paused: State.PAUSED,
   outofsync: State.ERRONEOUS,
   faileditems: State.ERRONEOUS,
   unshared: State.PAUSED,
-  "sync-waiting": State.SYNCING,
-  "clean-waiting": State.SYNCING,
 };
 
 // Map Syncthing folder state to extension state
@@ -560,10 +566,6 @@ export class Manager extends Utils.Emitter {
           ) {
             let device = this.devices.get(event.data.device);
             if (device.folders.exists(event.data.folder)) {
-              if (device.isOnline()) {
-                device.state =
-                  event.data.completion < 100 ? State.SYNCING : State.IDLE;
-              }
               device.folders
                 .get(event.data.folder)
                 .setCompletion(event.data.completion);
@@ -788,7 +790,10 @@ export class Manager extends Utils.Emitter {
     for (const deviceID in devices) {
       if (this.devices.exists(deviceID) && deviceID != this.#hostID) {
         if (devices[deviceID].connected) {
-          this.devices.get(deviceID).state = State.IDLE;
+          const device = this.devices.get(deviceID);
+          if (!device.isBusy()) {
+            device.state = State.IDLE;
+          }
         } else if (devices[deviceID].paused) {
           this.devices.get(deviceID).state = State.PAUSED;
         } else {
@@ -970,7 +975,10 @@ export class Manager extends Utils.Emitter {
         } else {
           device = this.devices.get(config.devices[i].deviceID);
           device.name = config.devices[i].name;
+          this.#syncDeviceFolders(device, usedDevices[deviceID]);
         }
+      } else if (this.devices.exists(deviceID)) {
+        this.devices.destroy(deviceID);
       }
     }
 
@@ -980,6 +988,25 @@ export class Manager extends Utils.Emitter {
     }
 
     await this.#refreshConnectionStats();
+  }
+
+  #syncDeviceFolders(device, folderList) {
+    const sharedIDs = new Set(folderList.map((folder) => folder.id));
+    for (const folderID of device.folders.ids) {
+      if (!sharedIDs.has(folderID)) {
+        device.folders.destroy(folderID);
+      }
+    }
+    for (const folder of folderList) {
+      if (!device.folders.exists(folder.id)) {
+        device.folders.add(
+          device == this.host
+            ? folder
+            : new FolderCompletionProxy({ folder: folder, device: device }),
+        );
+      }
+    }
+    device.determineState();
   }
 
   // Resolve the Syncthing binary path so the generated unit works where the
@@ -1099,9 +1126,17 @@ export class Manager extends Utils.Emitter {
       }
     }
     if (!this.#extensionConfig.useSystemD) {
-      const result = await this.#serviceCall("GET", "/rest/system/ping");
-      active = result["ping"] == "pong" ? "ping" in result : false;
-      error = !active ? active : error;
+      try {
+        const result = await this.#serviceCall("GET", "/rest/system/ping");
+        active = result["ping"] == "pong";
+      } catch (pingError) {
+        console.debug(
+          LOG_PREFIX,
+          "ping failed, service not reachable",
+          pingError.message,
+        );
+        active = false;
+      }
     }
     if (error) {
       console.error(LOG_PREFIX, Error.DAEMON, Service.NAME);
@@ -1318,7 +1353,13 @@ export class Manager extends Utils.Emitter {
                 connected = false;
                 this.emit(Signal.SERVICE_CHANGE, ServiceState.ERROR);
                 // Re-check service state so a stopped service retires the loop instead of error spam
-                this.#isServiceActive();
+                this.#isServiceActive().catch((error) =>
+                  console.debug(
+                    LOG_PREFIX,
+                    "service recheck failed",
+                    error.message,
+                  ),
+                );
               }
               console.error(
                 LOG_PREFIX,

@@ -148,7 +148,11 @@ export class SyncthingPanel {
       if (open) this.open(false);
     });
 
+    this._notifiedErrors = new Set();
+
     extension.manager.connect(Syncthing.Signal.ERROR, (manager, error) => {
+      if (this._notifiedErrors.has(error.type)) return;
+      this._notifiedErrors.add(error.type);
       // Use line based gettext function to be able to generate right text pot output
       let errorText = this._i18n._("unknown-error");
       switch (error.type) {
@@ -170,6 +174,20 @@ export class SyncthingPanel {
       }
       Main.notifyError(this._i18n._("syncthing-indicator"), errorText);
     });
+
+    extension.manager.connect(
+      Syncthing.Signal.SERVICE_CHANGE,
+      (manager, state) => {
+        switch (state) {
+          case Syncthing.ServiceState.CONNECTED:
+          case Syncthing.ServiceState.USER_ACTIVE:
+          case Syncthing.ServiceState.SYSTEM_ACTIVE:
+            // Recovery: let future error episodes notify again
+            this._notifiedErrors.clear();
+            break;
+        }
+      },
+    );
 
     extension.manager.connect(
       Syncthing.Signal.PENDING_REQUEST,
@@ -489,30 +507,37 @@ export const DeviceMenuItem = GObject.registerClass(
 
       this.setSensitive(false);
 
-      const stateId = this._device.connect(Syncthing.Signal.STATE_CHANGE, (device) => {
-        let state = device.state;
-        this._detachSwitchSignal();
-        switch (state) {
-          case Syncthing.State.DISCONNECTED:
-            this.setSensitive(false);
-            this.setToggleState(false);
-            break;
-          case Syncthing.State.PAUSED:
-            this.setSensitive(true);
-            this.setToggleState(false);
-            break;
-          default:
-            this.setSensitive(true);
-            this.setToggleState(true);
-            break;
-        }
-        this._attachSwitchSignal();
-        this.icon.style_class = "popup-menu-icon syncthing-state-icon " + state;
-      });
+      const stateId = this._device.connect(
+        Syncthing.Signal.STATE_CHANGE,
+        (device) => {
+          let state = device.state;
+          this._detachSwitchSignal();
+          switch (state) {
+            case Syncthing.State.DISCONNECTED:
+              this.setSensitive(false);
+              this.setToggleState(false);
+              break;
+            case Syncthing.State.PAUSED:
+              this.setSensitive(true);
+              this.setToggleState(false);
+              break;
+            default:
+              this.setSensitive(true);
+              this.setToggleState(true);
+              break;
+          }
+          this._attachSwitchSignal();
+          this.icon.style_class =
+            "popup-menu-icon syncthing-state-icon " + state;
+        },
+      );
 
-      const nameId = this._device.connect(Syncthing.Signal.NAME_CHANGE, (device, name) => {
-        this.label.text = name;
-      });
+      const nameId = this._device.connect(
+        Syncthing.Signal.NAME_CHANGE,
+        (device, name) => {
+          this.label.text = name;
+        },
+      );
 
       const destroyId = this._device.connect(Syncthing.Signal.DESTROY, () => {
         this.destroy();
@@ -522,7 +547,9 @@ export const DeviceMenuItem = GObject.registerClass(
       // the manager alive
       this.connect("destroy", () => {
         if (!this._device) return;
-        [stateId, nameId, destroyId].forEach((id) => this._device.disconnect(id));
+        [stateId, nameId, destroyId].forEach((id) =>
+          this._device.disconnect(id),
+        );
         this._device = null;
       });
     }
