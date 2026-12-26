@@ -10,7 +10,7 @@ What is [Syncthing](https://syncthing.net/)?
 
 Please note that this extension does not install Syncthing itself, refer the guide on the Syncthing website for more information
 
-<table>
+<table align="center">
   <tr>
     <td valign="top"><img src="screenshot-panel.png" alt="Panel menu with folder states in GNOME shell 51 with Blur my Shell" width="276"><br><em>Panel menu with folder states</em></td>
     <td valign="top"><img src="screenshot-quick-settings.png" alt="Quick settings with device states GNOME shell 51 with Blur my Shell" width="345"><br><em>Quick settings with device states</em></td>
