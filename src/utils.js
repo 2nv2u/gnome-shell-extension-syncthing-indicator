@@ -15,14 +15,12 @@ const Signals = imports.signals;
 
 const LOG_PREFIX = "syncthing-indicator-utils:";
 
-// I18N class with fallback translations when gettext returns the key
 export class I18N {
   #data;
   #file;
   #gettext;
 
   constructor(extension, gettext) {
-    // Create a singleton of this class
     if (I18N._instance) return I18N._instance;
     I18N._instance = this;
 
@@ -52,7 +50,6 @@ export class I18N {
     return this.#data[str] || str;
   }
 
-  // Request key and supply key, values pairs to be replaced in the translation
   _(str, ...args) {
     let translated = this.#gettext(str);
     if (translated === str) translated = this.gettext(str);
@@ -62,7 +59,6 @@ export class I18N {
     return translated;
   }
 
-  // Release the singleton resources when the window that holds it closes
   destroy() {
     if (I18N._instance === this) I18N._instance = null;
     this.#data = null;
@@ -70,7 +66,6 @@ export class I18N {
   }
 }
 
-// Timer utility class
 export class Timer {
   static _timers = new Set();
 
@@ -110,8 +105,6 @@ export class Timer {
     priority = this.#priority,
   ) {
     this.cancel();
-    // The registry holds the timers with a pending source, so that
-    // Timer.destroy() can cancel them; they leave it when done or cancelled.
     Timer._timers.add(this);
     this.#run(callback, timeout, recurring, priority);
   }
@@ -134,18 +127,12 @@ export class Timer {
       } catch (error) {
         console.error(LOG_PREFIX, "timer callback error", error);
       }
-      // The callback may have cancelled or re-armed this same timer: then
-      // there is nothing left to do here.
       if (this.#source !== source) {
         return GLib.SOURCE_REMOVE;
       }
       if (recurring) {
         this.#run(callback, timeout, recurring, priority);
       } else {
-        // Done: drop the destroyed source and leave the registry. Holding the
-        // GLib.Source wrapper keeps the GSource attached to the main context,
-        // and Timer.run() creates a new Timer every time, so the main loop
-        // would iterate over an ever-growing list of dead sources.
         this.#source = null;
         Timer._timers.delete(this);
       }
@@ -167,16 +154,13 @@ export class Timer {
   }
 }
 
-// Sleep utility method
 export function sleep(ms) {
   return new Promise((resolve) => Timer.run(ms, resolve));
 }
 
-// Base emitter class
 export class Emitter {}
 Signals.addSignalMethods(Emitter.prototype);
 
-// XML parser class
 export class XMLParser {
   static ATTRIBUTE = "@attr";
   static BODY = "@body";

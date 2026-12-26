@@ -19,7 +19,6 @@ import Config from "./config.js";
 
 const SETTINGS_DELAY = 500;
 
-// Syncthing indicator extension
 export default class SyncthingIndicatorExtension extends Extension {
   enable() {
     this._settingTimer = new Utils.Timer(SETTINGS_DELAY);

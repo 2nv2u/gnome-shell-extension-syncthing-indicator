@@ -20,8 +20,9 @@ import {
 import * as Utils from "./utils.js";
 import Config from "./config.js";
 
+const LOG_PREFIX = "syncthing-indicator-prefs:";
+
 export default class SyncthingIndicatorExtensionPreferences extends ExtensionPreferences {
-  // Fill preferences window with settings
   fillPreferencesWindow(window) {
     this._window = window;
     this._i18n = new Utils.I18N(this, gettext);
@@ -42,23 +43,21 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     const page = new Adw.PreferencesPage();
     this._window.add(page);
 
-    // About button
     const aboutButton = new Gtk.Button({
       child: new Adw.ButtonContent({
         icon_name: "help-about-symbolic",
       }),
     });
-    // Fragile Adw vfunc traversal - revisit when Adw provides proper API
     // TODO: Revisit
-    const pagesStack = page.get_parent(); // AdwViewStack
-    const contentStack = pagesStack.get_parent().get_parent(); // GtkStack
-    const preferences = contentStack.get_parent(); // GtkBox
+    const pagesStack = page.get_parent();
+    const contentStack = pagesStack.get_parent().get_parent();
+    const preferences = contentStack.get_parent();
     const headerBar = preferences
       .get_first_child()
       .get_next_sibling()
       .get_first_child()
       .get_first_child()
-      .get_first_child(); // AdwHeaderBar
+      .get_first_child();
     headerBar.pack_start(aboutButton);
     aboutButton.connect("clicked", () => {
       this.showAbout();
@@ -67,19 +66,16 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     const settings = this.getSettings("org.gnome.shell.extensions.syncthing");
     const config = new Config(settings, true);
 
-    // Settings group
     const settingsGroup = new Adw.PreferencesGroup({
       title: this._i18n._("settings-group-title"),
       description: this._i18n._("settings-group-description"),
     });
     page.add(settingsGroup);
 
-    // Menu type model
     const menuTypesModel = new Gtk.StringList();
     menuTypesModel.append(this._i18n._("quick-settings"));
     menuTypesModel.append(this._i18n._("main-panel"));
 
-    // Menu type combo selector
     const typeCombo = new Adw.ComboRow({
       title: this._i18n._("menu-type-title"),
       subtitle: this._i18n._("menu-type-subtitle"),
@@ -88,7 +84,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     settings.bind("menu", typeCombo, "selected", Gio.SettingsBindFlags.DEFAULT);
     settingsGroup.add(typeCombo);
 
-    // Icon state switch
     const iconStateSwitch = new Adw.SwitchRow({
       title: this._i18n._("icon-state-title"),
       subtitle: this._i18n._("icon-state-subtitle"),
@@ -101,7 +96,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     settingsGroup.add(iconStateSwitch);
 
-    // Settings button switch
     const settingsButtonSwitch = new Adw.SwitchRow({
       title: this._i18n._("setting-button-title"),
       subtitle: this._i18n._("setting-button-subtitle"),
@@ -114,7 +108,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     settingsGroup.add(settingsButtonSwitch);
 
-    // Settings button switch
     const useSysDItemSwitch = new Adw.SwitchRow({
       title: this._i18n._("use-sysd-item"),
       subtitle: this._i18n._("use-sysd-item-subtitle"),
@@ -127,7 +120,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     settingsGroup.add(useSysDItemSwitch);
 
-    // Settings button switch
     const autoStartItemSwitch = new Adw.SwitchRow({
       title: this._i18n._("auto-start-item"),
       subtitle: this._i18n._("auto-start-item-subtitle"),
@@ -146,14 +138,12 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     settingsGroup.add(autoStartItemSwitch);
 
-    // Automatic configuration group
     const autoGroup = new Adw.PreferencesGroup({
       title: this._i18n._("auto-config-group-title"),
       description: this._i18n._("auto-config-group-description"),
     });
     page.add(autoGroup);
 
-    // Automatic configuration switch
     const autoConfigSwitch = new Adw.SwitchRow({
       title: this._i18n._("auto-config-title"),
       subtitle: this._i18n._("auto-config-subtitle"),
@@ -166,7 +156,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     autoGroup.add(autoConfigSwitch);
 
-    // Config file view
     const configFileView = new Adw.ActionRow({
       title: this._i18n._("config-file-title"),
       subtitle: this._i18n._("unknown"),
@@ -179,7 +168,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     autoGroup.add(configFileView);
 
-    // Service URI & port view
     const serviceAddressView = new Adw.ActionRow({
       title: this._i18n._("service-uri-title"),
       subtitle: this._i18n._("unknown"),
@@ -192,7 +180,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     autoGroup.add(serviceAddressView);
 
-    // API key view
     const apiKeyView = new Adw.ActionRow({
       title: this._i18n._("api-key-title"),
       subtitle: this._i18n._("unknown"),
@@ -205,7 +192,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     autoGroup.add(apiKeyView);
 
-    // Load config and set fields
     config
       .load()
       .then(() => {
@@ -221,10 +207,9 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
             : this._i18n._("unknown");
       })
       .catch((error) => {
-        console.log(error);
+        console.error(LOG_PREFIX, "config load failed", error.message);
       });
 
-    // Service URI & port entry
     const serviceAddressEntry = new Adw.EntryRow({
       title: this._i18n._("service-uri-title"),
       tooltip_text: this._i18n._("service-uri-tooltip"),
@@ -244,7 +229,6 @@ export default class SyncthingIndicatorExtensionPreferences extends ExtensionPre
     );
     autoGroup.add(serviceAddressEntry);
 
-    // API key entry
     const apiKeyEntry = new Adw.EntryRow({
       title: this._i18n._("api-key-title"),
       tooltip_text: this._i18n._("api-key-tooltip"),

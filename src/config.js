@@ -9,7 +9,6 @@
 ============================================================================================================= */
 
 import Gio from "gi://Gio";
-// Temporary promise fix Gio.Subprocess, it fails in prefs.js
 Gio._promisify(Gio.Subprocess.prototype, "communicate_utf8_async");
 
 import GLib from "gi://GLib";
@@ -54,7 +53,6 @@ class ConfigFile {
   }
 }
 
-// Synthing configuration
 export default class Config {
   #parseAll;
   #autoConfig = true;
@@ -82,7 +80,6 @@ export default class Config {
     this.#exists = false;
   }
 
-  // Load configuration from file and/or preferences
   async load() {
     this.clear();
     this.#autoConfig = this.settings.get_boolean("auto-config");
@@ -96,11 +93,8 @@ export default class Config {
     console.debug(LOG_PREFIX, "config loaded, exists:", this.#exists);
   }
 
-  // Load configuration from Syncthing config file
   async loadFromConfigFile() {
     this.filePath = new ConfigFile();
-    // Syncthing >=1.29 dropped the top-level "paths" command; use "serve --paths".
-    // Older versions still need bare "paths".
     const stdout =
       (await this.#runSyncthing(["serve", "--paths"])) ||
       (await this.#runSyncthing(["paths"]));
@@ -151,7 +145,6 @@ export default class Config {
     }
   }
 
-  // Run syncthing CLI silently, return stdout on success, null on failure
   async #runSyncthing(args) {
     try {
       const proc = Gio.Subprocess.new(
@@ -180,7 +173,6 @@ export default class Config {
     }
   }
 
-  // Load configuration from user preferences
   loadFromPreferences() {
     const apiKey = this.settings.get_string("api-key");
     const serviceUri = this.settings.get_string("service-uri");

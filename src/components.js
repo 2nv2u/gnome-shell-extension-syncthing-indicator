@@ -18,10 +18,12 @@ import { gettext } from "resource:///org/gnome/shell/extensions/extension.js";
 
 import * as Syncthing from "./syncthing.js";
 import * as Utils from "./utils.js";
+import { StateCutoutMask, CUTOUT_SUPPORTED } from "./mask.js";
 
 const LOG_PREFIX = "syncthing-indicator-components:";
+const STATE_ICON_SIZE = 16;
+const LEGACY_BADGE_SHIFT = 8;
 
-// Panel icon showing Syncthing state
 export const SyncthingPanelIcon = GObject.registerClass(
   class SyncthingPanelIcon extends St.Icon {
     _init(extension) {
@@ -61,7 +63,6 @@ export const SyncthingPanelIcon = GObject.registerClass(
         },
       );
 
-      // Host is destroyed on stop, so its state never reaches the icon; track SERVICE_CHANGE
       extension.manager.connect(
         Syncthing.Signal.SERVICE_CHANGE,
         (manager, state) => {
@@ -120,18 +121,15 @@ export const SyncthingPanelIcon = GObject.registerClass(
   },
 );
 
-// Main panel container
 export class SyncthingPanel {
   constructor(extension, menu) {
     this.menu = menu;
     this.icon = new SyncthingPanelIcon(extension);
     this._i18n = new Utils.I18N(extension, gettext);
 
-    // No config item
     this._notConnectedItem = new NotConnectedItem(extension);
     this.menu.addMenuItem(this._notConnectedItem);
 
-    // Device & folder section
     this._deviceMenu = new DeviceMenu(extension);
     this.menu.addMenuItem(this._deviceMenu);
     this._deviceMenu.menu.connect("open-state-changed", (menu, open) => {
@@ -153,7 +151,6 @@ export class SyncthingPanel {
     extension.manager.connect(Syncthing.Signal.ERROR, (manager, error) => {
       if (this._notifiedErrors.has(error.type)) return;
       this._notifiedErrors.add(error.type);
-      // Use line based gettext function to be able to generate right text pot output
       let errorText = this._i18n._("unknown-error");
       switch (error.type) {
         case Syncthing.Error.DAEMON:
@@ -182,7 +179,6 @@ export class SyncthingPanel {
           case Syncthing.ServiceState.CONNECTED:
           case Syncthing.ServiceState.USER_ACTIVE:
           case Syncthing.ServiceState.SYSTEM_ACTIVE:
-            // Recovery: let future error episodes notify again
             this._notifiedErrors.clear();
             break;
         }
@@ -221,7 +217,6 @@ export class SyncthingPanel {
   }
 }
 
-// Switch menu item with toggle support
 export const SwitchMenuItem = GObject.registerClass(
   class SwitchMenuItem extends PopupMenu.PopupSwitchMenuItem {
     _init(title, active, menu) {
@@ -244,13 +239,10 @@ export const SwitchMenuItem = GObject.registerClass(
       }
     }
 
-    _process(event, state) {
-      // Process action when toggle signal is attached
-    }
+    _process(event, state) {}
   },
 );
 
-// Section menu with nested items
 export const SectionMenu = GObject.registerClass(
   class SectionMenu extends PopupMenu.PopupSubMenuMenuItem {
     _init(title, icon) {
@@ -275,12 +267,12 @@ export const SectionMenu = GObject.registerClass(
   },
 );
 
-// Folder menu showing sync folders
 export const FolderMenu = GObject.registerClass(
   class FolderMenu extends SectionMenu {
     _init(extension) {
       this._i18n = new Utils.I18N(extension, gettext);
       super._init(this._i18n._("folders"), "system-file-manager-symbolic");
+      this._iconPath = extension.metadata.path + "/icons/";
       this.setSensitive(false);
       this.visible = false;
 
@@ -304,21 +296,47 @@ export const FolderMenu = GObject.registerClass(
       extension.manager.connect(
         Syncthing.Signal.FOLDER_ADD,
         (manager, folder) => {
-          this.addSectionItem(new FolderMenuItem(folder));
+          this.addSectionItem(new FolderMenuItem(folder, this._iconPath));
         },
       );
     }
   },
 );
 
-// Individual folder menu item
+export const StateIcon = GObject.registerClass(
+  class StateIcon extends St.Widget {
+    _init(icon, state, iconPath) {
+      const badgeX = CUTOUT_SUPPORTED ? 0 : LEGACY_BADGE_SHIFT;
+      super._init({
+        width: STATE_ICON_SIZE + badgeX,
+        height: STATE_ICON_SIZE,
+      });
+      this.icon = icon;
+      if (icon.get_parent()) icon.get_parent().remove_child(icon);
+      this.add_child(icon);
+      if (CUTOUT_SUPPORTED)
+        StateCutoutMask.applyToIcon(icon, iconPath, STATE_ICON_SIZE);
+      this._stateBadge = new St.Widget({
+        width: STATE_ICON_SIZE,
+        height: STATE_ICON_SIZE,
+        x: badgeX,
+        style_class: "syncthing-state-badge " + state,
+      });
+      this.add_child(this._stateBadge);
+    }
+
+    setState(state) {
+      this._stateBadge.style_class = "syncthing-state-badge " + state;
+    }
+  },
+);
+
 export const FolderMenuItem = GObject.registerClass(
   class FolderMenuItem extends PopupMenu.PopupBaseMenuItem {
-    _init(folder) {
+    _init(folder, iconPath) {
       super._init();
       this._folder = folder;
       let gicon;
-      // Remove ~ from folders, resolving this doesn not work
       this.file = Gio.File.new_for_path(this._folder.path.replace("~/", ""));
       try {
         gicon = this.file
@@ -327,11 +345,11 @@ export const FolderMenuItem = GObject.registerClass(
       } catch (e) {
         if (e instanceof Gio.IOErrorEnum) {
           if (!this.file.is_native()) {
-            icon = new Gio.ThemedIcon({
+            gicon = new Gio.ThemedIcon({
               name: "folder-remote-symbolic",
             });
           } else {
-            icon = new Gio.ThemedIcon({ name: "folder-symbolic" });
+            gicon = new Gio.ThemedIcon({ name: "folder-symbolic" });
           }
         } else {
           throw e;
@@ -339,10 +357,12 @@ export const FolderMenuItem = GObject.registerClass(
       }
 
       this.icon = new St.Icon({
-        gicon: gicon,
-        style_class: "popup-menu-icon syncthing-state-icon",
+        gicon,
+        icon_size: STATE_ICON_SIZE,
+        style_class: "popup-menu-icon",
       });
-      this.actor.add_child(this.icon);
+      this._stateIcon = new StateIcon(this.icon, folder.state, iconPath);
+      this.actor.add_child(this._stateIcon);
 
       this.label = new St.Label({
         text: folder.name,
@@ -353,8 +373,7 @@ export const FolderMenuItem = GObject.registerClass(
 
       this._folderSignals = [
         this._folder.connect(Syncthing.Signal.STATE_CHANGE, (folder, state) => {
-          this.icon.style_class =
-            "popup-menu-icon syncthing-state-icon " + state;
+          this._stateIcon.setState(state);
         }),
         this._folder.connect(Syncthing.Signal.NAME_CHANGE, (folder, name) => {
           this.label.text = name;
@@ -364,8 +383,6 @@ export const FolderMenuItem = GObject.registerClass(
         }),
       ];
 
-      // The destroyed item can outlive the menu, and through _folder it kept
-      // the folder, its manager and the manager's Soup session alive
       this.connect("destroy", () => {
         if (!this._folder) return;
         this._folderSignals.forEach((id) => this._folder.disconnect(id));
@@ -380,12 +397,12 @@ export const FolderMenuItem = GObject.registerClass(
   },
 );
 
-// Device menu showing local and remote devices
 export const DeviceMenu = GObject.registerClass(
   class DeviceMenu extends SectionMenu {
     _init(extension) {
       this._i18n = new Utils.I18N(extension, gettext);
       super._init(this._i18n._("this-device"), "computer-symbolic");
+      this._iconPath = extension.metadata.path + "/icons/";
       this.label.style_class = "syncthing-state-label";
 
       this._deviceSeparator = new DevicesMenuSeparator(extension);
@@ -417,7 +434,7 @@ export const DeviceMenu = GObject.registerClass(
       extension.manager.connect(
         Syncthing.Signal.DEVICE_ADD,
         (manager, device) => {
-          this.addSectionItem(new DeviceMenuItem(device));
+          this.addSectionItem(new DeviceMenuItem(device, this._iconPath));
         },
       );
 
@@ -428,8 +445,6 @@ export const DeviceMenu = GObject.registerClass(
         },
       );
 
-      // The destroyed menu can outlive the indicator, and through _host it
-      // kept the host device, its manager and the manager's Soup session alive
       this.connect("destroy", () => this._releaseHost());
     }
 
@@ -438,10 +453,21 @@ export const DeviceMenu = GObject.registerClass(
       this._host = device;
       this.label.text = device.name;
 
+      if (!this._stateIcon) {
+        this.icon.icon_size = STATE_ICON_SIZE;
+        this._stateIcon = new StateIcon(
+          this.icon,
+          device.state,
+          this._iconPath,
+        );
+        this.actor.insert_child_at_index(this._stateIcon, 1);
+      } else {
+        this._stateIcon.setState(device.state);
+      }
+
       this._hostSignals = [
         this._host.connect(Syncthing.Signal.STATE_CHANGE, (device, state) => {
-          this.icon.style_class =
-            "popup-menu-icon syncthing-state-icon " + state;
+          this._stateIcon.setState(state);
         }),
         this._host.connect(Syncthing.Signal.NAME_CHANGE, (device, name) => {
           this.label.text = name;
@@ -489,19 +515,19 @@ export const DeviceMenu = GObject.registerClass(
   },
 );
 
-// Individual device menu item with pause/resume toggle
 export const DeviceMenuItem = GObject.registerClass(
   class DeviceMenuItem extends SwitchMenuItem {
-    _init(device) {
+    _init(device, iconPath) {
       super._init(device.name, false, null);
       this._device = device;
-      // let icon = new Gio.ThemedIcon({ name: 'network-computer-symbolic' });
       let icon = new Gio.ThemedIcon({ name: "network-server-symbolic" });
       this.icon = new St.Icon({
         gicon: icon,
-        style_class: "popup-menu-icon syncthing-state-icon",
+        icon_size: STATE_ICON_SIZE,
+        style_class: "popup-menu-icon",
       });
-      this.actor.insert_child_at_index(this.icon, 1);
+      this._stateIcon = new StateIcon(this.icon, device.state, iconPath);
+      this.actor.insert_child_at_index(this._stateIcon, 1);
 
       this.label.style_class = "syncthing-state-label";
 
@@ -527,8 +553,7 @@ export const DeviceMenuItem = GObject.registerClass(
               break;
           }
           this._attachSwitchSignal();
-          this.icon.style_class =
-            "popup-menu-icon syncthing-state-icon " + state;
+          this._stateIcon.setState(state);
         },
       );
 
@@ -543,8 +568,6 @@ export const DeviceMenuItem = GObject.registerClass(
         this.destroy();
       });
 
-      // Same as FolderMenuItem: drop the device so a leftover item cannot keep
-      // the manager alive
       this.connect("destroy", () => {
         if (!this._device) return;
         [stateId, nameId, destroyId].forEach((id) =>
@@ -565,7 +588,6 @@ export const DeviceMenuItem = GObject.registerClass(
   },
 );
 
-// Separator between device sections
 export const DevicesMenuSeparator = GObject.registerClass(
   class DevicesMenuSeparator extends PopupMenu.PopupMenuItem {
     _init(extension) {
@@ -588,7 +610,6 @@ export const DevicesMenuSeparator = GObject.registerClass(
   },
 );
 
-// Menu item shown when not connected to Syncthing
 export const NotConnectedItem = GObject.registerClass(
   class NotConnectedItem extends PopupMenu.PopupMenuItem {
     _init(extension) {
@@ -616,7 +637,6 @@ export const NotConnectedItem = GObject.registerClass(
   },
 );
 
-// Service toggle switch (start/stop)
 export const ServiceSwitchMenuItem = GObject.registerClass(
   class ServiceSwitchMenuItem extends SwitchMenuItem {
     _init(extension) {
@@ -675,7 +695,6 @@ export const ServiceSwitchMenuItem = GObject.registerClass(
   },
 );
 
-// Autostart toggle switch (enable/disable on login)
 export const AutoSwitchMenuItem = GObject.registerClass(
   class AutoSwitchMenuItem extends SwitchMenuItem {
     _init(extension) {
@@ -723,7 +742,6 @@ export const AutoSwitchMenuItem = GObject.registerClass(
   },
 );
 
-// Rescan button to trigger folder scan
 export const RescanButton = GObject.registerClass(
   class RescanButton extends St.Button {
     _init(extension) {
@@ -760,7 +778,6 @@ export const RescanButton = GObject.registerClass(
   },
 );
 
-// Button to open Syncthing web interface
 export const AdvancedButton = GObject.registerClass(
   class AdvancedButton extends St.Button {
     _init(extension) {
@@ -800,7 +817,6 @@ export const AdvancedButton = GObject.registerClass(
   },
 );
 
-// Button to open extension preferences
 export const SettingsButton = GObject.registerClass(
   class SettingsButton extends St.Button {
     _init(extension) {

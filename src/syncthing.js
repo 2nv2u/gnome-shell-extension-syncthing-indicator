@@ -25,7 +25,6 @@ const SYSTEMD_COMMAND = "systemctl";
 const SYSTEMD_RETRIES = 3;
 const SYSTEMD_RETRY_DELAY = 2000;
 
-// Error constants
 export const Error = {
   LOGIN: "Login attempt failed",
   DAEMON: "Service failed to start",
@@ -35,12 +34,10 @@ export const Error = {
   CONFIG: "Config not found",
 };
 
-// Service constants
 export const Service = {
   NAME: "syncthing",
 };
 
-// Signal constants
 export const Signal = {
   LOGIN: "login",
   ADD: "add",
@@ -55,7 +52,6 @@ export const Signal = {
   PENDING_REQUEST: "pendingRequest",
 };
 
-// State constants
 export const State = {
   UNKNOWN: "unknown",
   IDLE: "idle",
@@ -66,7 +62,6 @@ export const State = {
   DISCONNECTED: "disconnected",
 };
 
-// Service state constants
 export const ServiceState = {
   USER_ACTIVE: "userActive",
   USER_STOPPED: "userStopped",
@@ -81,7 +76,6 @@ export const ServiceState = {
   ERROR: "error",
 };
 
-// Syncthing state to extension state mapping
 const SYNCTHING_STATE_MAP = {
   idle: State.IDLE,
   starting: State.IDLE,
@@ -93,19 +87,13 @@ const SYNCTHING_STATE_MAP = {
   cleaning: State.SYNCING,
   "clean-waiting": State.IDLE,
   error: State.ERRONEOUS,
-  // Legacy states, no longer reported by current Syncthing versions
+  unknown: State.UNKNOWN,
   paused: State.PAUSED,
   outofsync: State.ERRONEOUS,
   faileditems: State.ERRONEOUS,
   unshared: State.PAUSED,
 };
 
-// Map Syncthing folder state to extension state
-function mapSyncthingState(state) {
-  return SYNCTHING_STATE_MAP[state] || state;
-}
-
-// Signal constants
 export const EventType = {
   CONFIG_SAVED: "ConfigSaved",
   DEVICE_CONNECTED: "DeviceConnected",
@@ -140,7 +128,6 @@ export const EventType = {
   STATE_CHANGED: "StateChanged",
 };
 
-// Base item class for folders and devices
 class Item extends Utils.Emitter {
   #name;
   #state;
@@ -204,7 +191,6 @@ class Item extends Utils.Emitter {
   }
 }
 
-// Collection of items with add/remove functionality
 class ItemCollection extends Utils.Emitter {
   #collection = {};
 
@@ -253,7 +239,6 @@ class ItemCollection extends Utils.Emitter {
   }
 }
 
-// Remote device item
 class Device extends Item {
   #determineTimer = new Utils.Timer(DEVICE_STATE_DELAY);
   #folderAddSignal;
@@ -281,7 +266,6 @@ class Device extends Item {
   }
 
   determineStateDelayed() {
-    // Stop items from excessive state change calculations by only emitting 1 state per stateDelay
     this.#determineTimer.run(this.determineState.bind(this));
   }
 
@@ -322,7 +306,6 @@ class Device extends Item {
   }
 }
 
-// Local host device
 class HostDevice extends Device {
   #deviceAddSignal;
   #deviceStateSignals = new Map();
@@ -382,7 +365,6 @@ class HostDevice extends Device {
   }
 }
 
-// Sync folder item
 class Folder extends Item {
   constructor(data, manager) {
     super(data, manager);
@@ -395,7 +377,6 @@ class Folder extends Item {
   }
 }
 
-// Folder completion proxy for per-device sync status
 class FolderCompletionProxy extends Folder {
   #folder;
   #device;
@@ -419,7 +400,6 @@ class FolderCompletionProxy extends Folder {
   }
 }
 
-// Main system manager
 export class Manager extends Utils.Emitter {
   #httpSession = new Soup.Session();
   #httpAborting = false;
@@ -492,7 +472,7 @@ export class Manager extends Utils.Emitter {
   }
 
   async #callConfig() {
-    const config = await this.#serviceCall("GET", "/rest/system/config");
+    const config = await this.#serviceCall("GET", "/rest/config");
     await this.#processConfig(config);
     return config;
   }
@@ -545,7 +525,7 @@ export class Manager extends Utils.Emitter {
           break;
         case EventType.CONFIG_SAVED:
           await this.#processConfig(event.data);
-          await this.#checkConfigSync();
+          await this.#checkRestartRequired();
           break;
         case EventType.LOGIN_ATTEMPT:
           if (event.data.success) {
@@ -574,7 +554,7 @@ export class Manager extends Utils.Emitter {
           break;
         case EventType.FOLDER_SUMMARY:
           if (this.folders.exists(event.data.folder)) {
-            this.folders.get(event.data.folder).state = mapSyncthingState(
+            this.folders.get(event.data.folder).state = this.#mapSyncthingState(
               event.data.summary.state,
             );
           }
@@ -606,13 +586,13 @@ export class Manager extends Utils.Emitter {
           break;
         case EventType.STATE_CHANGED:
           if (this.folders.exists(event.data.folder)) {
-            this.folders.get(event.data.folder).state = mapSyncthingState(
+            this.folders.get(event.data.folder).state = this.#mapSyncthingState(
               event.data.to,
             );
           }
           if (
             event.data.from === "scanning" &&
-            mapSyncthingState(event.data.to) === State.IDLE
+            this.#mapSyncthingState(event.data.to) === State.IDLE
           ) {
             this.#scheduleRefresh();
           }
@@ -737,12 +717,15 @@ export class Manager extends Utils.Emitter {
     }
   }
 
-  async #checkConfigSync() {
+  async #checkRestartRequired() {
     try {
-      const data = await this.#serviceCall("GET", "/rest/config/insync");
-      console.debug(LOG_PREFIX, "config in sync:", data.configInSync);
+      const data = await this.#serviceCall(
+        "GET",
+        "/rest/config/restart-required",
+      );
+      console.debug(LOG_PREFIX, "restart required:", data.requiresRestart);
     } catch (error) {
-      console.debug(LOG_PREFIX, "config sync check failed", error.message);
+      console.debug(LOG_PREFIX, "restart-required check failed", error.message);
     }
   }
 
@@ -874,12 +857,10 @@ export class Manager extends Utils.Emitter {
   }
 
   async #processConfig(config) {
-    // Track existing items to remove old ones
     const existingFolderIDs = new Set(this.folders.ids);
     const existingDeviceIDs = new Set(this.devices.ids);
     const configFolderIDs = new Set();
     const configDeviceIDs = new Set();
-    // Only include devices which shares folders with this host
     const usedDevices = {};
     for (let i = 0; i < config.folders.length; i++) {
       const folderID = config.folders[i].id;
@@ -911,7 +892,7 @@ export class Manager extends Utils.Emitter {
               "GET",
               "/rest/db/status?folder=" + folderID,
               (data) => {
-                folder.state = mapSyncthingState(data.state);
+                folder.state = this.#mapSyncthingState(data.state);
               },
             );
           }
@@ -926,7 +907,6 @@ export class Manager extends Utils.Emitter {
       }
     }
 
-    // Remove old folders
     for (const folderID of existingFolderIDs) {
       this.folders.destroy(folderID);
     }
@@ -982,7 +962,6 @@ export class Manager extends Utils.Emitter {
       }
     }
 
-    // Remove old devices
     for (const deviceID of existingDeviceIDs) {
       this.devices.destroy(deviceID);
     }
@@ -1009,12 +988,11 @@ export class Manager extends Utils.Emitter {
     device.determineState();
   }
 
-  // Resolve the Syncthing binary path so the generated unit works where the
-  // binary is not at /usr/bin/syncthing (e.g. NixOS, which uses
-  // /run/current-system/sw/bin or /nix/store/... locations).
+  #mapSyncthingState(state) {
+    return SYNCTHING_STATE_MAP[state] || state;
+  }
+
   async #resolveSyncthingBinary() {
-    // Ask `which` first: it honours the user's PATH, which is what #64 needs
-    // on NixOS.
     try {
       let proc = Gio.Subprocess.new(
         ["which", "syncthing"],
@@ -1040,8 +1018,6 @@ export class Manager extends Utils.Emitter {
   }
 
   async #setService(force = false) {
-    // Write the systemd unit with the resolved Syncthing binary path (the
-    // shipped template hard-codes /usr/bin/syncthing, which breaks on NixOS).
     const syncthingBinary = await this.#resolveSyncthingBinary();
     let systemDConfigPath = GLib.get_user_config_dir() + "/systemd/user";
     let systemDConfigFile = Service.NAME + ".service";
@@ -1243,7 +1219,6 @@ export class Manager extends Utils.Emitter {
     try {
       if (await this.#extensionConfig.exists()) {
         let msg = Soup.Message.new(method, this.#extensionConfig.URI + path);
-        // Accept self signed certificates (for now)
         msg.connect("accept-certificate", () => {
           return true;
         });
@@ -1261,12 +1236,7 @@ export class Manager extends Utils.Emitter {
   async #openConnectionMessage(msg, path, callback, errorCallback) {
     if (this.#destroyed) return;
     try {
-      // if ((await this.#extensionConfig.exists()) && this.#serviceActive) {
       if (await this.#extensionConfig.exists()) {
-        // exists() can reload the config asynchronously and destroy() clears
-        // it, so the manager may have been destroyed during the await. Sending
-        // on the disposed session would re-create a queue source that libsoup
-        // never detaches from the main loop once the session is finalized
         if (this.#destroyed) return;
         console.debug(
           LOG_PREFIX,
@@ -1278,13 +1248,11 @@ export class Manager extends Utils.Emitter {
           GLib.PRIORITY_DEFAULT,
           null,
           (session, result) => {
-            // Requests aborted by destroy() still complete here, on a disposed session
             if (this.#destroyed) return;
             let connected = false;
             let errorReported = false;
             if (msg.status_code == Soup.Status.OK) {
               connected = true;
-              // Track consecutive failures only; a success clears the count
               this.#httpErrorCount = 0;
               let response;
               try {
@@ -1299,7 +1267,6 @@ export class Manager extends Utils.Emitter {
                     "will retry",
                     msg.method + ":" + msg.uri.get_path(),
                   );
-                  // Retry this connection attempt
                   Utils.Timer.run(CONNECTION_RETRY_DELAY, () => {
                     this.#openConnection(
                       msg.method,
@@ -1352,7 +1319,6 @@ export class Manager extends Utils.Emitter {
                 this.#httpErrorCount = 0;
                 connected = false;
                 this.emit(Signal.SERVICE_CHANGE, ServiceState.ERROR);
-                // Re-check service state so a stopped service retires the loop instead of error spam
                 this.#isServiceActive().catch((error) =>
                   console.debug(
                     LOG_PREFIX,
@@ -1429,8 +1395,6 @@ export class Manager extends Utils.Emitter {
     }
   }
 
-  // Service stopped: drop state and stop loops, but stay usable for a later
-  // restart (does not abort in-flight requests or mark the manager destroyed)
   #reset() {
     if (this.#refreshTimer) this.#refreshTimer.cancel();
     this.#eventsGeneration++;
@@ -1439,41 +1403,32 @@ export class Manager extends Utils.Emitter {
     this.devices.destroy();
   }
 
-  // Release all resources. Abort in-flight requests and retire the event
-  // chain, otherwise the /rest/events long-poll outlives disable()
   destroy() {
     this.#destroyed = true;
     this.#reset();
     if (this.#refreshTimer) this.#refreshTimer.destroy();
     this.#httpAborting = true;
     this.#httpSession.abort();
-    // abort() leaves the session alive, and a live session keeps its message
-    // queue source attached to the shell main loop. Dispose it so the source
-    // goes away with the manager instead of surviving every screen unlock
     this.#httpSession.run_dispose();
   }
 
-  // Attach to Syncthing service
   attach() {
     this.#attach().catch((error) => {
       console.debug(LOG_PREFIX, "attach manager error", error);
     });
   }
 
-  // Enable Syncthing service
   async enableService() {
     await this.#setService(true);
     await this.#serviceCommand("enable");
     this.#isServiceEnabled();
   }
 
-  // Disable Syncthing service
   async disableService() {
     await this.#serviceCommand("disable");
     this.#isServiceEnabled();
   }
 
-  // Start Syncthing service
   async startService() {
     await this.#setService();
     await this.#serviceCommand("start");
@@ -1481,10 +1436,8 @@ export class Manager extends Utils.Emitter {
     this.#isServiceActive();
   }
 
-  // Stop Syncthing service
   async stopService() {
     this.#httpAborting = true;
-    // Retire the event chain so the aborted request does not retry against a stopped service
     this.#eventsGeneration++;
     this.#httpSession.abort();
     await this.#serviceCommand("stop");

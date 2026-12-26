@@ -21,11 +21,9 @@ import * as Utils from "./utils.js";
 
 const LOG_PREFIX = "syncthing-indicator-panel-menu:";
 
-// Panel menu indicator for GNOME Shell
 export const SyncthingIndicatorPanel = GObject.registerClass(
   class SyncthingIndicatorPanel extends PanelMenu.Button {
     _init(extension) {
-      // Initiate i18n translation module
       this._i18n = new Utils.I18N(extension, gettext);
 
       super._init(0.0, "SyncthingIndicatorPanel");
@@ -34,8 +32,6 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
       this.menu.box.add_style_class_name("panel");
       this.menu.box.add_style_class_name("quick-toggle-menu");
 
-      // Header section
-      // This is replicating the implementation of the QuickToggleMenu
       // TODO: Revisit
       const headerLayout = new Clutter.GridLayout();
       this._header = new St.Widget({
@@ -74,7 +70,6 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
         1,
       );
       this._headerTitle.text = this._i18n._("syncthing");
-      // Header action bar section
       const actionLayout = new Clutter.GridLayout();
       const actionBar = new St.Widget({
         layout_manager: actionLayout,
@@ -115,22 +110,22 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
       this.panel.icon.addActor(this._headerIcon);
       this.add_child(this.panel.icon);
 
-      extension.manager.connect(
-        Syncthing.Signal.SERVICE_CHANGE,
-        (manager, state) => {
-          switch (state) {
-            case Syncthing.ServiceState.USER_ACTIVE:
-            case Syncthing.ServiceState.SYSTEM_ACTIVE:
-              this._headerIcon.add_style_class_name("active");
-              break;
-            case Syncthing.ServiceState.USER_STOPPED:
-            case Syncthing.ServiceState.SYSTEM_STOPPED:
-            case Syncthing.ServiceState.ERROR:
-              this._headerIcon.remove_style_class_name("active");
-              break;
-          }
-        },
-      );
+      // extension.manager.connect(
+      //   Syncthing.Signal.SERVICE_CHANGE,
+      //   (manager, state) => {
+      //     switch (state) {
+      //       case Syncthing.ServiceState.USER_ACTIVE:
+      //       case Syncthing.ServiceState.SYSTEM_ACTIVE:
+      //         this._headerIcon.add_style_class_name("active");
+      //         break;
+      //       case Syncthing.ServiceState.USER_STOPPED:
+      //       case Syncthing.ServiceState.SYSTEM_STOPPED:
+      //       case Syncthing.ServiceState.ERROR:
+      //         this._headerIcon.remove_style_class_name("active");
+      //         break;
+      //     }
+      //   },
+      // );
     }
 
     open(animate) {

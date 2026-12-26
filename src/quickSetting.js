@@ -21,7 +21,6 @@ import * as Utils from "./utils.js";
 
 const LOG_PREFIX = "syncthing-indicator-quick-setting:";
 
-// Quick settings toggle for GNOME Shell
 export const SyncthingIndicatorToggle = GObject.registerClass(
   class SyncthingIndicatorToggle extends QuickSettings.QuickMenuToggle {
     _init(extension) {
@@ -42,8 +41,6 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
       this.menu.box.add_style_class_name("toggle");
       this.menu.setHeader(null, this._i18n._("syncthing"));
 
-      // Header action bar section
-      // This is replicating the implementation of the QuickToggleMenu
       // TODO: Revisit
       const actionLayout = new Clutter.GridLayout();
       const actionBar = new St.Widget({
@@ -74,7 +71,6 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
         );
       }
 
-      // Toggle action
       this.connect("clicked", () => {
         if (this._toggle.reactive) {
           this._toggle.reactive = false;
@@ -131,7 +127,6 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
   },
 );
 
-// System indicator for quick settings
 export const SyncthingIndicatorQuickSetting = GObject.registerClass(
   class SyncthingIndicatorQuickSetting extends QuickSettings.SystemIndicator {
     _init(extension) {
@@ -151,12 +146,7 @@ export const SyncthingIndicatorQuickSetting = GObject.registerClass(
     }
 
     destroy() {
-      // The shell moves the toggle menu's actor into the quick settings overlay
-      // and never destroys it with the toggle, so every disable left the whole
-      // menu behind, and through its items the old manager and Soup session
       this.toggle.menu.destroy();
-      // Only used as an icon source here and never parented, so nothing else
-      // would destroy it
       this.panel.icon.destroy();
       this.quickSettingsItems.forEach((item) => item.destroy());
       super.destroy();
