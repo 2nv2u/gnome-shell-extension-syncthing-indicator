@@ -8,6 +8,7 @@
 	This work is distributed under GPLv3, see LICENSE for more information.
 ============================================================================================================= */
 
+import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
 import GObject from "gi://GObject";
 import St from "gi://St";
@@ -310,6 +311,7 @@ export const StateIcon = GObject.registerClass(
       super._init({
         width: STATE_ICON_SIZE + badgeX,
         height: STATE_ICON_SIZE,
+        y_align: Clutter.ActorAlign.CENTER,
       });
       this.icon = icon;
       if (icon.get_parent()) icon.get_parent().remove_child(icon);
