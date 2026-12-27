@@ -44,7 +44,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         msgid=""
         msgstr=""
     fi
-done < $SCRIPT_PATH/po/en.po
+done < <(cat $SCRIPT_PATH/po/en.po; echo)
         echo "" >> $SCRIPT_PATH/src/locale/fallback.json
 echo "}" >> $SCRIPT_PATH/src/locale/fallback.json
 

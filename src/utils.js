@@ -35,7 +35,7 @@ export class I18N {
       try {
         const stream = this.#file.read(null);
         const dataStream = Gio.DataInputStream.new(stream);
-        const contents = dataStream.read_until("", null).toString();
+        const [contents] = dataStream.read_until("", null);
         stream.close(null);
         this.#data = JSON.parse(contents);
       } catch (e) {
