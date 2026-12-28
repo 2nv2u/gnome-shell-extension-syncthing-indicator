@@ -15,11 +15,11 @@ import St from "gi://St";
 import * as PanelMenu from "resource:///org/gnome/shell/ui/panelMenu.js";
 import { gettext } from "resource:///org/gnome/shell/extensions/extension.js";
 
-import * as Components from "./components.js";
-import * as Syncthing from "./syncthing.js";
+import { RescanButton, AdvancedButton, SettingsButton } from "./components/buttons.js";
+import { SyncthingPanel } from "./components/panel.js";
+import { Signal } from "./syncthing/items.js";
+import { ServiceState } from "./syncthing/http.js";
 import * as Utils from "./utils.js";
-
-const LOG_PREFIX = "syncthing-indicator-panel-menu:";
 
 export const SyncthingIndicatorPanel = GObject.registerClass(
   class SyncthingIndicatorPanel extends PanelMenu.Button {
@@ -77,10 +77,10 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
       this._headerSpacer.x_align = Clutter.ActorAlign.END;
       this._headerSpacer.add_child(actionBar);
 
-      const rescanButton = new Components.RescanButton(extension);
+      const rescanButton = new RescanButton(extension);
       actionLayout.attach(rescanButton, 0, 0, 1, 1);
 
-      const advancedButton = new Components.AdvancedButton(extension);
+      const advancedButton = new AdvancedButton(extension);
       actionLayout.attach_next_to(
         advancedButton,
         rescanButton,
@@ -89,7 +89,7 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
         1,
       );
       if (extension.settings.get_boolean("settings-button")) {
-        const settingsButton = new Components.SettingsButton(extension);
+        const settingsButton = new SettingsButton(extension);
         actionLayout.attach_next_to(
           settingsButton,
           advancedButton,
@@ -99,7 +99,7 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
         );
       }
 
-      this.panel = new Components.SyncthingPanel(extension, this.menu);
+      this.panel = new SyncthingPanel(extension, this.menu);
       this.panel.showServiceSwitch(
         extension.settings.get_boolean("use-systemd"),
       );
@@ -111,16 +111,16 @@ export const SyncthingIndicatorPanel = GObject.registerClass(
       this.add_child(this.panel.icon);
 
       // extension.manager.connect(
-      //   Syncthing.Signal.SERVICE_CHANGE,
+      //   Signal.SERVICE_CHANGE,
       //   (manager, state) => {
       //     switch (state) {
-      //       case Syncthing.ServiceState.USER_ACTIVE:
-      //       case Syncthing.ServiceState.SYSTEM_ACTIVE:
+      //       case ServiceState.USER_ACTIVE:
+      //       case ServiceState.SYSTEM_ACTIVE:
       //         this._headerIcon.add_style_class_name("active");
       //         break;
-      //       case Syncthing.ServiceState.USER_STOPPED:
-      //       case Syncthing.ServiceState.SYSTEM_STOPPED:
-      //       case Syncthing.ServiceState.ERROR:
+      //       case ServiceState.USER_STOPPED:
+      //       case ServiceState.SYSTEM_STOPPED:
+      //       case ServiceState.ERROR:
       //         this._headerIcon.remove_style_class_name("active");
       //         break;
       //     }

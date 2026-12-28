@@ -15,11 +15,11 @@ import St from "gi://St";
 import * as QuickSettings from "resource:///org/gnome/shell/ui/quickSettings.js";
 import { gettext } from "resource:///org/gnome/shell/extensions/extension.js";
 
-import * as Components from "./components.js";
-import * as Syncthing from "./syncthing.js";
+import { RescanButton, AdvancedButton, SettingsButton } from "./components/buttons.js";
+import { SyncthingPanel } from "./components/panel.js";
+import { Signal } from "./syncthing/items.js";
+import { Error, ServiceState } from "./syncthing/http.js";
 import * as Utils from "./utils.js";
-
-const LOG_PREFIX = "syncthing-indicator-quick-setting:";
 
 export const SyncthingIndicatorToggle = GObject.registerClass(
   class SyncthingIndicatorToggle extends QuickSettings.QuickMenuToggle {
@@ -49,10 +49,10 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
       this.menu._headerSpacer.x_align = Clutter.ActorAlign.END;
       this.menu._headerSpacer.add_child(actionBar);
 
-      const rescanButton = new Components.RescanButton(extension);
+      const rescanButton = new RescanButton(extension);
       actionLayout.attach(rescanButton, 0, 0, 1, 1);
 
-      const advancedButton = new Components.AdvancedButton(extension);
+      const advancedButton = new AdvancedButton(extension);
       actionLayout.attach_next_to(
         advancedButton,
         rescanButton,
@@ -61,7 +61,7 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
         1,
       );
       if (extension.settings.get_boolean("settings-button")) {
-        const settingsButton = new Components.SettingsButton(extension);
+        const settingsButton = new SettingsButton(extension);
         actionLayout.attach_next_to(
           settingsButton,
           advancedButton,
@@ -85,40 +85,40 @@ export const SyncthingIndicatorToggle = GObject.registerClass(
       });
 
       extension.manager.connect(
-        Syncthing.Signal.HOST_ADD,
+        Signal.HOST_ADD,
         (manager, device) => {
           this.subtitle = device.name;
         },
       );
 
       extension.manager.connect(
-        Syncthing.Signal.SERVICE_CHANGE,
+        Signal.SERVICE_CHANGE,
         (manager, state) => {
           switch (state) {
-            case Syncthing.ServiceState.USER_ACTIVE:
+            case ServiceState.USER_ACTIVE:
               this._toggle.reactive = true;
               this.checked = true;
               break;
-            case Syncthing.ServiceState.SYSTEM_ACTIVE:
+            case ServiceState.SYSTEM_ACTIVE:
               this._toggle.reactive = false;
               this.checked = true;
               break;
-            case Syncthing.ServiceState.USER_STOPPED:
+            case ServiceState.USER_STOPPED:
               this._toggle.reactive = true;
               this.checked = false;
               break;
-            case Syncthing.ServiceState.SYSTEM_STOPPED:
+            case ServiceState.SYSTEM_STOPPED:
               this._toggle.reactive = false;
-            case Syncthing.ServiceState.ERROR:
+            case ServiceState.ERROR:
               this.checked = false;
               break;
           }
         },
       );
 
-      extension.manager.connect(Syncthing.Signal.ERROR, (manager, error) => {
+      extension.manager.connect(Signal.ERROR, (manager, error) => {
         switch (error.type) {
-          case Syncthing.Error.DAEMON:
+          case Error.DAEMON:
             this.set({ reactive: true, checked: false });
             break;
         }
@@ -135,7 +135,7 @@ export const SyncthingIndicatorQuickSetting = GObject.registerClass(
       this.toggle = new SyncthingIndicatorToggle(extension);
       this.quickSettingsItems.push(this.toggle);
 
-      this.panel = new Components.SyncthingPanel(extension, this.toggle.menu);
+      this.panel = new SyncthingPanel(extension, this.toggle.menu);
       this.panel.showAutostartSwitch(
         extension.settings.get_boolean("use-systemd") &&
           extension.settings.get_boolean("auto-start"),

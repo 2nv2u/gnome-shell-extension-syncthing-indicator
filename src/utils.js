@@ -35,6 +35,8 @@ export class I18N {
       try {
         const stream = this.#file.read(null);
         const dataStream = Gio.DataInputStream.new(stream);
+        // read_until returns [contents, bytesRead]; stringifying the pair
+        // would append the byte count to the JSON document.
         const [contents] = dataStream.read_until("", null);
         stream.close(null);
         this.#data = JSON.parse(contents);

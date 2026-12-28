@@ -27,6 +27,9 @@ msgstr "Syncthing-Konfiguration kann nicht gefunden werden, Syncthing ist mögli
 msgid "syncthing-indicator"
 msgstr "Syncthing-Indikator"
 
+msgid "pending-request-notification"
+msgstr "Neue ausstehende Anfrage: %s"
+
 msgid "folders"
 msgstr "Ordner"
 

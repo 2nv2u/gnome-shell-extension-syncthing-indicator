@@ -11,7 +11,7 @@
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 
-import * as Syncthing from "./syncthing.js";
+import { Manager } from "./syncthing/manager.js";
 import * as PanelMenu from "./panelMenu.js";
 import * as QuickSetting from "./quickSetting.js";
 import * as Utils from "./utils.js";
@@ -30,7 +30,7 @@ export default class SyncthingIndicatorExtension extends Extension {
         this.enable();
       });
     });
-    this.manager = new Syncthing.Manager(
+    this.manager = new Manager(
       new Config(this.settings, false),
       this.metadata.path,
     );
