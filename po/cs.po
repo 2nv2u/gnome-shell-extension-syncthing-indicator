@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "unknown-error"
+msgstr "V rozšíření došlo k neznámé chybě, podrobnosti najdete v protokolu"
+
+msgid "daemon-error"
+msgstr "Démon Syncthing nebyl nalezen nebo není dostupný, podrobnosti najdete v protokolu"
+
+msgid "service-error"
+msgstr "Služba Syncthing ohlásila chybu, podrobnosti najdete v protokolu"
+
+msgid "decoding-error"
+msgstr "Odpověď služby Syncthing se nepodařilo dekódovat, podrobnosti najdete v protokolu"
+
+msgid "connection-error"
+msgstr "Chyba připojení ke službě Syncthing, podrobnosti najdete v protokolu"
+
+msgid "config-error"
+msgstr "Nelze najít konfiguraci Syncthing, Syncthing možná není nainstalován, podrobnosti najdete v protokolu"
+
+msgid "syncthing-indicator"
+msgstr "Syncthing Indikátor"
+
+msgid "pending-request-notification"
+msgstr "Nový požadavek ke schválení: %s"
+
+msgid "folders"
+msgstr "Složky"
+
+msgid "this-device"
+msgstr "Toto zařízení"
+
+msgid "devices"
+msgstr "Vzdálená zařízení"
+
+msgid "not-connected"
+msgstr "Nepřipojeno..."
+
+msgid "service"
+msgstr "Služba"
+
+msgid "autostart"
+msgstr "Automatické spuštění"
+
+msgid "rescan"
+msgstr "Znovu skenovat všechny složky"
+
+msgid "web-interface"
+msgstr "Otevřít webové rozhraní"
+
+msgid "settings"
+msgstr "Nastavení"
+
+msgid "syncthing"
+msgstr "Syncthing"
+
+msgid "settings-group-title"
+msgstr "Nastavení Syncthing Indikátoru"
+
+msgid "settings-group-description"
+msgstr "Změna umístění panelu a skrytí přepínačů či tlačítek."
+
+msgid "quick-settings"
+msgstr "Rychlé nastavení"
+
+msgid "main-panel"
+msgstr "Hlavní panel"
+
+msgid "menu-type-title"
+msgstr "Typ nabídky"
+
+msgid "menu-type-subtitle"
+msgstr "Vyberte způsob integrace nabídky"
+
+msgid "icon-state-title"
+msgstr "Stavová ikona"
+
+msgid "icon-state-subtitle"
+msgstr "Zobrazovat stav Syncthing pomocí různých ikon"
+
+msgid "setting-button-title"
+msgstr "Tlačítko nastavení"
+
+msgid "setting-button-subtitle"
+msgstr "Zobrazit tlačítko nastavení rozšíření"
+
+msgid "use-sysd-item"
+msgstr "Podpora SystemD"
+
+msgid "use-sysd-item-subtitle"
+msgstr "Povolit ovládání démona Syncthing pomocí SystemD"
+
+msgid "auto-start-item"
+msgstr "Přepínač automatického spuštění"
+
+msgid "auto-start-item-subtitle"
+msgstr "Zobrazit v rozšíření přepínač automatického spuštění"
+
+msgid "auto-config-group-title"
+msgstr "Automatická a ruční konfigurace"
+
+msgid "auto-config-group-description"
+msgstr "Údaje o připojení se načtou z konfigurace, jejíž umístění se zjistí příkazem „syncthing paths“ nebo hledáním ve výchozích umístěních.\nPokud se to nezdaří, můžete klíč API a URI změnit sami."
+
+msgid "auto-config-title"
+msgstr "Použít automatickou konfiguraci"
+
+msgid "auto-config-subtitle"
+msgstr "Vyhledat konfigurační soubor Syncthing a načíst z něj klíč API"
+
+msgid "config-file-title"
+msgstr "Umístění konfiguračního souboru"
+
+msgid "unknown"
+msgstr "Není známo"
+
+msgid "service-uri-title"
+msgstr "URI a port služby"
+
+msgid "api-key-title"
+msgstr "Klíč API"
+
+msgid "service-uri-tooltip"
+msgstr "URI služby pro připojení k API Syncthing"
+
+msgid "api-key-tooltip"
+msgstr "Klíč API pro ověření vůči API Syncthing"
+
+msgid "copyright"
+msgstr "Copyright"
