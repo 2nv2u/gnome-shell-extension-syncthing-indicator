@@ -61,7 +61,7 @@ msgid "syncthing"
 msgstr "Syncthing"
 
 msgid "settings-group-title"
-msgstr "Synchting Indicator settings"
+msgstr "Syncthing Indicator settings"
 
 msgid "settings-group-description"
 msgstr "Change the location of the panel and/or hide switches &amp; buttons."
